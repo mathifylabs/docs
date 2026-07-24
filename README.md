@@ -1,47 +1,40 @@
 # Mathify API Docs
 
-Documentation for the [Mathify](https://mathify.dev) API, built on [Mintlify](https://mintlify.com).
+Documentation for the [Mathify](https://mathify.dev) API, published at [mathify.dev/docs](https://mathify.dev/docs).
 
-Covers authentication, the core generation flow (projects, messages, fragments), quality evals, background music, and N8N automation examples. The API reference under the **API Reference** tab is generated from `openapi.json`.
+Covers authentication, the core generation flow (projects, messages, fragments), quality evals, background music, and n8n automation examples. The [API Reference](https://mathify.dev/docs/api-reference) is generated from `openapi.json`.
 
-## AI-assisted writing
+## Structure
 
-Set up your AI coding tool to work with Mintlify:
+- [`introduction.mdx`](introduction.mdx) — what Mathify is and how the API fits together
+- [`quickstart.mdx`](quickstart.mdx) — get an API key and make your first request
+- [`authentication.mdx`](authentication.mdx) — auth scheme and API key usage
+- [`errors.mdx`](errors.mdx) — error codes and handling
+- [`n8n-examples.mdx`](n8n-examples.mdx) — automation examples using n8n
+- [`openapi.json`](openapi.json) — source of truth for the API Reference tab
+- [`docs.json`](docs.json) — site navigation, theme, and config
+
+## Local development
+
+This site is built on [Mintlify](https://mintlify.com). Install the CLI to preview changes locally:
 
 ```bash
-npx skills add https://mintlify.com/docs
-```
-
-This command installs Mintlify's documentation skill for your configured AI tools like Claude Code, Cursor, Windsurf, and others. The skill includes component reference, writing standards, and workflow guidance.
-
-See the [AI tools guides](/ai-tools) for tool-specific setup.
-
-## Development
-
-Install the [Mintlify CLI](https://www.npmjs.com/package/mint) to preview your documentation changes locally. To install, use the following command:
-
-```
 npm i -g mint
 ```
 
-Run the following command at the root of your documentation, where your `docs.json` is located:
+Run from the root of this repo (where `docs.json` lives):
 
-```
+```bash
 mint dev
 ```
 
-View your local preview at `http://localhost:3000`.
+Preview at `http://localhost:3000`.
 
-## Publishing changes
+## Publishing
 
-Install our GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app) to propagate changes from your repo to your deployment. Changes are deployed to production automatically after pushing to the default branch.
+Changes are deployed automatically to [mathify.dev/docs](https://mathify.dev/docs) after pushing to the default branch.
 
-## Need help?
+## Troubleshooting
 
-### Troubleshooting
-
-- If your dev environment isn't running: Run `mint update` to ensure you have the most recent version of the CLI.
-- If a page loads as a 404: Make sure you are running in a folder with a valid `docs.json`.
-
-### Resources
-- [Mintlify documentation](https://mintlify.com/docs)
+- Dev environment not starting: run `mint update` to get the latest CLI.
+- Page loads as 404: confirm you're running `mint dev` in the folder containing `docs.json`.
