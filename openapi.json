@@ -665,6 +665,109 @@
         }
       }
     },
+    "/fragments/{fragmentId}/remix": {
+      "post": {
+        "operationId": "remixFragment",
+        "summary": "Remix a fragment into a new project",
+        "description": "Clones the fragment's rendered animation, code, and files into a brand new project owned by the caller. The source fragment must belong to the caller, or be public (the same boundary the /share page's remix button relies on).",
+        "x-mint": {
+          "content": "<Note>\nThis only creates the project — it does not send a prompt. Follow up with `POST /projects/{projectId}/messages` to apply a new instruction on top of the remix, then poll `GET /fragments/{fragmentId}` as usual.\n</Note>"
+        },
+        "tags": [
+          "Projects",
+          "Fragments"
+        ],
+        "security": [
+          {
+            "apiKeyHeader": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fragmentId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemixFragmentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Remix project created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemixFragmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Fragment has no rendered animation to remix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/fragments/{fragmentId}/signed-video": {
       "get": {
         "operationId": "getSignedVideo",
@@ -1361,8 +1464,19 @@
           "qwen",
           "gemini",
           "grok",
-          "gptoss"
+          "gptoss",
+          "bedrock",
+          "bedrock-grok"
         ]
+      },
+      "RemixFragmentBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Defaults to \"Remix of <original fragment title>\".",
+            "type": "string"
+          }
+        }
       },
       "ApplyMusicBody": {
         "description": "Provide either trackSlug or random: true.",
@@ -1631,6 +1745,22 @@
           "fragmentId",
           "status",
           "totalSteps"
+        ],
+        "additionalProperties": false
+      },
+      "RemixFragmentResponse": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/CreatedProject"
+          },
+          "remixedFragmentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "remixedFragmentId"
         ],
         "additionalProperties": false
       },
