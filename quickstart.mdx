@@ -33,8 +33,19 @@ curl -X POST https://mathify.dev/api/v1/projects/proj_123/messages \
 Returns `202 Accepted`:
 
 ```json
-{ "messageId": "msg_123", "fragmentId": "frag_123", "status": "generating", "totalSteps": 12 }
+{
+  "messageId": "msg_123",
+  "agent": "manim-animation",
+  "fragmentId": "frag_123",
+  "productionId": null,
+  "status": "generating",
+  "totalSteps": 12,
+  "usageCredits": { "held": 300, "available": 1700 }
+}
 ```
+
+`usageCredits.held` is set aside from your [Usage Credits](/usage-credits)
+while the animation is made; what it really cost replaces it when it finishes.
 
 ## 3. Poll for the result
 
@@ -46,6 +57,8 @@ curl https://mathify.dev/api/v1/fragments/frag_123 \
 Poll until `fragment.animationUrl` is non-null (it's `null` while generating).
 Once set, that URL is a signed link to the rendered video, refreshed
 automatically on each request if the previous signature expired.
+
+`fragment.usageCredits` says what the animation cost and the tokens it took.
 
 See the [API Reference](/api-reference) for every endpoint, or
 [N8N examples](/n8n-examples) for automating this flow end-to-end.

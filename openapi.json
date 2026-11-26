@@ -21,10 +21,16 @@
       "name": "Fragments"
     },
     {
+      "name": "Long-form"
+    },
+    {
       "name": "Music"
     },
     {
       "name": "Evals"
+    },
+    {
+      "name": "Usage Credits"
     }
   ],
   "paths": {
@@ -115,7 +121,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -139,7 +145,7 @@
       "post": {
         "operationId": "createProject",
         "summary": "Create a project",
-        "description": "Requires a user API key and a positive credits balance (or a usage-based subscription). See https://mathify.dev/pricing.",
+        "description": "Requires a user API key from an account that has Usage Credits or a plan. Buy Usage Credits at https://mathify.dev/settings/api-keys.",
         "tags": [
           "Projects"
         ],
@@ -201,7 +207,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -304,7 +310,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -422,7 +428,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -448,9 +454,9 @@
       "post": {
         "operationId": "createMessage",
         "summary": "Send a message and start a generation",
-        "description": "Starts an async generation job.",
+        "description": "Starts an async generation job. An animation is paid with Usage Credits, by the AI tokens it takes: some are set aside when it starts (`usageCredits.held` in the response) and its real cost replaces them when it finishes (`usageCredits` on `GET /fragments/{fragmentId}`). An animation that fails is charged for the tokens it took.",
         "x-mint": {
-          "content": "<Note>\nThis returns immediately with `status: \"generating\"` — it does not return the finished video. Poll `GET /fragments/{fragmentId}` until `animationUrl` is non-null.\n</Note>"
+          "content": "<Note>\nThis returns immediately with `status: \"generating\"` — it does not return the finished video. Check `agent` in the response: for `manim-animation`, poll `GET /fragments/{fragmentId}` until `animationUrl` is non-null; for `manim-long-form`, poll `GET /long-form-productions/{productionId}` until `status` is `COMPLETED`, `PARTIAL_FAILURE`, `FAILED`, `STOPPED` or `CANCELLED`. Send `agent: \"manim-animation\"` to always get a single animation.\n</Note>"
         },
         "tags": [
           "Projects",
@@ -514,8 +520,18 @@
               }
             }
           },
+          "402": {
+            "description": "Not enough Usage Credits to start. Nothing is generated or charged. `usageCredits` says how many you have and how many a request needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientUsageCredits"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -534,8 +550,200 @@
               }
             }
           },
+          "422": {
+            "description": "Refused before generation (e.g. an embedded image). Nothing is generated or charged; see `code`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MessageRejected"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UsageCreditsRefusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
           "503": {
-            "description": "Generation is in maintenance mode",
+            "description": "Generation is in maintenance mode, or your Usage Credits balance couldn't be read (`code: usage_credits_unavailable`). Safe to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UsageCreditsRefusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/usage-credits": {
+      "get": {
+        "operationId": "getUsageCredits",
+        "summary": "Get your Usage Credits balance",
+        "description": "What the key's owner has in Usage Credits: the same figures Settings → API keys shows. Usage Credits pay for the animations you make through the API, by the AI tokens each one takes; $1 buys 100. Buy them at https://mathify.dev/settings/api-keys.",
+        "tags": [
+          "Usage Credits"
+        ],
+        "security": [
+          {
+            "apiKeyHeader": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "usageCredits": {
+                      "$ref": "#/components/schemas/UsageCreditsBalance"
+                    }
+                  },
+                  "required": [
+                    "usageCredits"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A user API key is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usage Credits aren't switched on for the API yet (`code: usage_credits_not_available`); generation is paid by your plan as before.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageCreditsRefusal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Your balance couldn't be read right now. Safe to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageCreditsRefusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/long-form-productions/{productionId}": {
+      "get": {
+        "operationId": "getLongFormProduction",
+        "summary": "Get a long-form production",
+        "description": "Status of a multi-part video started by `POST /projects/{projectId}/messages` when the request was routed to the `manim-long-form` agent.",
+        "tags": [
+          "Long-form"
+        ],
+        "security": [
+          {
+            "apiKeyHeader": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "productionId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Long-form production",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "production": {
+                      "$ref": "#/components/schemas/LongFormProduction"
+                    }
+                  },
+                  "required": [
+                    "production"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -643,7 +851,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -736,7 +944,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -829,7 +1037,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -908,7 +1116,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -998,7 +1206,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1109,7 +1317,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1197,7 +1405,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1300,7 +1508,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1396,7 +1604,7 @@
             }
           },
           "403": {
-            "description": "A valid API key is required, or the account has no credits balance (see https://mathify.dev/pricing)",
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1449,6 +1657,15 @@
           "forceWatermark": {
             "description": "Opt into a watermarked render even if the caller's account has the no-watermark benefit.",
             "type": "boolean"
+          },
+          "agent": {
+            "description": "Which Mathify agent handles the request. `auto` (the default) lets Mathify decide: ordinary requests become one animation (`manim-animation`), while requests that clearly ask for a long video (a stated length of several minutes, many chapters or scenes) become a multi-part `manim-long-form` production, on a subscription plan. Send `manim-animation` to always get a single animation with a `fragmentId`.",
+            "type": "string",
+            "enum": [
+              "auto",
+              "manim-animation",
+              "manim-long-form"
+            ]
           }
         },
         "required": [
@@ -1460,13 +1677,20 @@
         "type": "string",
         "enum": [
           "openai",
+          "openai-gpt-5-mini",
+          "openai-gpt-6.2-sol",
+          "openai-gpt-6.2-astra",
           "anthropic",
+          "anthropic-fable-5-2",
+          "anthropic-haiku-5-5",
           "qwen",
           "gemini",
           "grok",
           "gptoss",
+          "groq-gpt-oss-120b",
           "bedrock",
-          "bedrock-grok"
+          "bedrock-grok",
+          "bedrock-grok-4-7"
         ]
       },
       "RemixFragmentBody": {
@@ -1656,6 +1880,10 @@
           },
           "public": {
             "type": "boolean"
+          },
+          "usageCredits": {
+            "description": "What the animation cost in Usage Credits. Present only for an animation made through the API and paid with them.",
+            "$ref": "#/components/schemas/UsageCreditsCharge"
           }
         },
         "required": [
@@ -1673,6 +1901,99 @@
           "updatedAt",
           "messageCreatedAt",
           "public"
+        ],
+        "additionalProperties": false
+      },
+      "UsageCreditsCharge": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "`held`: the animation is still being made, or has just finished and its cost is being added up; `held` Usage Credits are set aside meanwhile. `charged`: the cost is final. It becomes final a few seconds after the animation finishes, so read it again if you see `held` next to a finished animation.",
+            "type": "string",
+            "enum": [
+              "held",
+              "charged"
+            ]
+          },
+          "held": {
+            "description": "Set aside while `status` is `held`; null once charged.",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "charged": {
+            "description": "The animation's final cost in Usage Credits; null until `status` is `charged`.",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rateCard": {
+            "description": "The price list the charge was made under.",
+            "example": "2026-11-per-model-2x",
+            "type": "string"
+          },
+          "tokens": {
+            "description": "The AI tokens the animation took, across every step of making it: the five kinds that are measured, and their sum. All 0 until the charge is final.",
+            "type": "object",
+            "properties": {
+              "input": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "cacheRead": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "cacheWrite": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "output": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "reasoning": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "input",
+              "cacheRead",
+              "cacheWrite",
+              "output",
+              "reasoning",
+              "total"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "status",
+          "held",
+          "charged",
+          "rateCard",
+          "tokens"
         ],
         "additionalProperties": false
       },
@@ -1727,8 +2048,35 @@
           "messageId": {
             "type": "string"
           },
+          "agent": {
+            "description": "The agent that took the request. See `agent` in the request body.",
+            "type": "string",
+            "enum": [
+              "manim-animation",
+              "manim-long-form"
+            ]
+          },
           "fragmentId": {
-            "type": "string"
+            "description": "Set when `agent` is `manim-animation`: poll `GET /fragments/{fragmentId}`. Null for long-form.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productionId": {
+            "description": "Set when `agent` is `manim-long-form`: poll `GET /long-form-productions/{productionId}`. Null otherwise.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "type": "string",
@@ -1738,13 +2086,239 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "usageCredits": {
+            "description": "Present when the animation is paid with Usage Credits (`agent` is `manim-animation`).",
+            "type": "object",
+            "properties": {
+              "held": {
+                "description": "Set aside for this animation until it finishes, when its real cost replaces it.",
+                "type": "number"
+              },
+              "available": {
+                "description": "What is left for your other requests meanwhile.",
+                "type": "number"
+              }
+            },
+            "required": [
+              "held",
+              "available"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "messageId",
+          "agent",
           "fragmentId",
+          "productionId",
           "status",
           "totalSteps"
+        ],
+        "additionalProperties": false
+      },
+      "InsufficientUsageCredits": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "example": "Not enough Usage Credits: a request needs at least 50 available and you have 12.5. Buy more at https://mathify.dev/settings/api-keys.",
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "const": "insufficient_usage_credits"
+          },
+          "usageCredits": {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "number"
+              },
+              "minimumRequired": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "available",
+              "minimumRequired"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "error",
+          "code",
+          "usageCredits"
+        ],
+        "additionalProperties": false
+      },
+      "MessageRejected": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "description": "What to change, written for a person or an agent.",
+            "example": "I can't use images sent inside the message as base64 or other encoded data. Host each image somewhere public and include its https:// URL in your request instead, then send it again.",
+            "type": "string"
+          },
+          "code": {
+            "description": "Stable reason code. `embedded_image_not_allowed`: the message contains an image as base64 (inline, a data URI, or inside a compressed payload). Send images as https:// URLs.",
+            "type": "string",
+            "enum": [
+              "embedded_image_not_allowed"
+            ]
+          },
+          "messageId": {
+            "description": "The assistant's refusal message in the project.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "code",
+          "messageId"
+        ],
+        "additionalProperties": false
+      },
+      "UsageCreditsRefusal": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "description": "`long_form_not_available` (422): long-form videos can't be paid with Usage Credits yet; send `agent: \"manim-animation\"`. `model_not_available` (422): the requested model can't be used through the API. `usage_credits_unavailable` (503): your balance couldn't be read; try again. `usage_credits_not_available` (404): Usage Credits aren't switched on for the API yet; generation is paid by your plan as before.",
+            "type": "string",
+            "enum": [
+              "long_form_not_available",
+              "model_not_available",
+              "usage_credits_unavailable",
+              "usage_credits_not_available"
+            ]
+          }
+        },
+        "required": [
+          "error",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "UsageCreditsBalance": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "description": "What a request can start with now: `credited` minus `used` minus `held`. Negative when your last animation cost more than you had left; your next pack covers the difference first.",
+            "type": "number"
+          },
+          "held": {
+            "description": "Set aside for animations still in progress. Each becomes its real cost when the animation finishes.",
+            "type": "number"
+          },
+          "used": {
+            "description": "Taken by finished animations.",
+            "type": "number"
+          },
+          "credited": {
+            "description": "Everything your packs have put in.",
+            "type": "number"
+          },
+          "minimumToStart": {
+            "description": "An animation starts only with at least this much available.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "available",
+          "held",
+          "used",
+          "credited",
+          "minimumToStart"
+        ],
+        "additionalProperties": false
+      },
+      "LongFormProduction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "status": {
+            "description": "Final once `COMPLETED`, `PARTIAL_FAILURE`, `FAILED`, `STOPPED` or `CANCELLED`. `STOPPED` (since 2026-11-22) means the account ran out of animations before every part was made: nothing failed, the parts made are joined when there are any, and the owner can continue it in the web app. `QUEUED` waits for the user's earlier long-form production; `PAUSED` was stopped by Mathify and continues when resumed; `CANCELLED` was ended for good by Mathify.",
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "PLANNING",
+              "GENERATING",
+              "CONCATENATING",
+              "COMPLETED",
+              "PARTIAL_FAILURE",
+              "FAILED",
+              "STOPPED",
+              "PAUSED",
+              "CANCELLED"
+            ]
+          },
+          "segmentCount": {
+            "description": "Planned number of segments (a ceiling until planning finishes).",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "completedSegments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "failedSegments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "errorMessage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "videoUrl": {
+            "description": "The joined video once the production has one. Each request to it signs a fresh 15-minute link.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "status",
+          "segmentCount",
+          "completedSegments",
+          "failedSegments",
+          "errorMessage",
+          "videoUrl",
+          "createdAt",
+          "updatedAt"
         ],
         "additionalProperties": false
       },
