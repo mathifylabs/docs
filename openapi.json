@@ -1659,7 +1659,7 @@
             "type": "boolean"
           },
           "agent": {
-            "description": "Which Mathify agent handles the request. `auto` (the default) lets Mathify decide: ordinary requests become one animation (`manim-animation`), while requests that clearly ask for a long video (a stated length of several minutes, many chapters or scenes) become a multi-part `manim-long-form` production, on a subscription plan. Send `manim-animation` to always get a single animation with a `fragmentId`.",
+            "description": "Which Mathify agent handles the request. `auto` (the default) lets Mathify decide: ordinary requests become one animation (`manim-animation`), while requests that clearly ask for a long video (a stated length of several minutes, many chapters or scenes) become a multi-part `manim-long-form` production (paid with Usage Credits one segment at a time, where the API is paid with them; on a subscription plan otherwise). Send `manim-animation` to always get a single animation with a `fragmentId`.",
             "type": "string",
             "enum": [
               "auto",
@@ -1679,6 +1679,7 @@
           "openai",
           "openai-gpt-5-mini",
           "openai-gpt-6.2-sol",
+          "openai-gpt-6.1-sol",
           "openai-gpt-6.2-astra",
           "anthropic",
           "anthropic-fable-5-2",
@@ -2088,11 +2089,11 @@
             "maximum": 9007199254740991
           },
           "usageCredits": {
-            "description": "Present when the animation is paid with Usage Credits (`agent` is `manim-animation`).",
+            "description": "Present when the request is paid with Usage Credits. A long-form production (`agent` is `manim-long-form`) is charged one segment at a time: `GET /long-form-productions/{productionId}` has what it has been charged so far.",
             "type": "object",
             "properties": {
               "held": {
-                "description": "Set aside for this animation until it finishes, when its real cost replaces it.",
+                "description": "Set aside for this animation until it finishes, when its real cost replaces it. 0 for a long-form production: each of its segments sets its own aside as it starts.",
                 "type": "number"
               },
               "available": {
@@ -2186,10 +2187,9 @@
             "type": "string"
           },
           "code": {
-            "description": "`long_form_not_available` (422): long-form videos can't be paid with Usage Credits yet; send `agent: \"manim-animation\"`. `model_not_available` (422): the requested model can't be used through the API. `usage_credits_unavailable` (503): your balance couldn't be read; try again. `usage_credits_not_available` (404): Usage Credits aren't switched on for the API yet; generation is paid by your plan as before.",
+            "description": "`model_not_available` (422): the requested model can't be used through the API. `usage_credits_unavailable` (503): your balance couldn't be read; try again. `usage_credits_not_available` (404): Usage Credits aren't switched on for the API yet; generation is paid by your plan as before.",
             "type": "string",
             "enum": [
-              "long_form_not_available",
               "model_not_available",
               "usage_credits_unavailable",
               "usage_credits_not_available"
@@ -2306,6 +2306,32 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "usageCredits": {
+            "description": "Present for a production paid with Usage Credits. Each segment is charged by the AI tokens it uses when it finishes, so `charged` grows while the production runs. If the account runs out, the production ends `STOPPED` with the segments already generated stitched, and can be continued in the web app after adding Usage Credits. Null for a production paid another way.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "charged": {
+                    "description": "Usage Credits taken so far: the finished segments, and the production's own work (planning, music, thumbnails).",
+                    "type": "number"
+                  },
+                  "held": {
+                    "description": "Usage Credits set aside for the segment being generated; replaced by what it cost when it finishes.",
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "charged",
+                  "held"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2318,7 +2344,8 @@
           "errorMessage",
           "videoUrl",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "usageCredits"
         ],
         "additionalProperties": false
       },

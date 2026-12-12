@@ -105,6 +105,45 @@ curl https://mathify.dev/api/v1/usage-credits \
 | `credited` | Everything your packs have put in. |
 | `minimumToStart` | An animation starts only with at least this much available. |
 
+## Long-form productions
+
+A request the router places with long-form, or one you send with
+`"agent": "manim-long-form"`, is paid the same way, one segment at a time:
+
+1. **You start it** with `POST /projects/{projectId}/messages`. You need at
+   least 50 Usage Credits available. Nothing is set aside for the production
+   as a whole:
+
+   ```json
+   {
+     "messageId": "msg_123",
+     "agent": "manim-long-form",
+     "fragmentId": null,
+     "productionId": "prod_123",
+     "status": "generating",
+     "usageCredits": { "held": 0, "available": 1700 }
+   }
+   ```
+
+2. **Each segment is an animation.** Up to 300 Usage Credits are set aside
+   when a segment starts, and replaced by what it really cost when it
+   finishes. Planning the production and composing its music are charged by
+   their tokens too, and so are thumbnails if you generate them in the web app.
+
+3. **`GET /long-form-productions/{productionId}`** shows what the production
+   has been charged so far:
+
+   ```json
+   "usageCredits": { "charged": 412.5, "held": 300 }
+   ```
+
+4. **If your Usage Credits run out**, the production stops there: its status
+   becomes `STOPPED`, the segments already generated are stitched into the
+   final video, and nothing more is charged. Add Usage Credits, then continue
+   it from its page in the web app.
+
+A segment that fails is charged for the tokens it took, like any animation.
+
 ## When a request is refused
 
 Nothing is generated or charged in any of these cases.
@@ -112,7 +151,6 @@ Nothing is generated or charged in any of these cases.
 | Status | `code` | Meaning |
 |--------|--------|---------|
 | `402` | `insufficient_usage_credits` | Fewer Usage Credits available than a request needs. The body says how many you have and how many are needed: `"usageCredits": { "available": 12.5, "minimumRequired": 50 }`. |
-| `422` | `long_form_not_available` | Long-form videos can't be paid with Usage Credits yet. Send `"agent": "manim-animation"` to make a single animation of the request. |
 | `422` | `model_not_available` | The model you named can't be used through the API. |
 | `503` | `usage_credits_unavailable` | Your balance couldn't be read. Safe to retry. |
 
