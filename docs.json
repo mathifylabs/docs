@@ -15,7 +15,7 @@
         "groups": [
           {
             "group": "Get Started",
-            "pages": ["introduction", "quickstart", "authentication", "usage-credits", "errors"]
+            "pages": ["introduction", "quickstart", "authentication", "models", "usage-credits", "errors"]
           },
           {
             "group": "Guides",

@@ -24,7 +24,7 @@ code, checking the rendered frames. Each call is measured in tokens (input,
 cached input, output and reasoning), and each token is priced by the model
 that processed it. The animation's cost is the sum.
 
-So the cost depends on the model you ask for and on how much work the request
+So the cost depends on the [model](/models) you ask for and on how much work the request
 takes. A project's first animation costs more than a follow-up in the same
 project, because the planning happens once. An animation that fails is charged
 for the tokens it took.
@@ -151,7 +151,7 @@ Nothing is generated or charged in any of these cases.
 | Status | `code` | Meaning |
 |--------|--------|---------|
 | `402` | `insufficient_usage_credits` | Fewer Usage Credits available than a request needs. The body says how many you have and how many are needed: `"usageCredits": { "available": 12.5, "minimumRequired": 50 }`. |
-| `422` | `model_not_available` | The model you named can't be used through the API. |
+| `422` | `model_not_available` | The model you named can't be used through the API. See [Models](/models). |
 | `503` | `usage_credits_unavailable` | Your balance couldn't be read. Safe to retry. |
 
 `GET /usage-credits` answers `404` with `code: usage_credits_not_available`

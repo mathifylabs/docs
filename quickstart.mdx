@@ -30,6 +30,9 @@ curl -X POST https://mathify.dev/api/v1/projects/proj_123/messages \
   -d '{ "content": "Animate the Pythagorean theorem" }'
 ```
 
+Add `"model"` to choose which [model](/models) writes the animation; without
+it you get the default.
+
 Returns `202 Accepted`:
 
 ```json
