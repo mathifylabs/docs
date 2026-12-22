@@ -19,7 +19,7 @@
           },
           {
             "group": "Guides",
-            "pages": ["n8n-examples"]
+            "pages": ["3d-views", "n8n-examples"]
           }
         ]
       },

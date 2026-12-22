@@ -456,7 +456,7 @@
         "summary": "Send a message and start a generation",
         "description": "Starts an async generation job. An animation is paid with Usage Credits, by the AI tokens it takes: some are set aside when it starts (`usageCredits.held` in the response) and its real cost replaces them when it finishes (`usageCredits` on `GET /fragments/{fragmentId}`). An animation that fails is charged for the tokens it took.",
         "x-mint": {
-          "content": "<Note>\nThis returns immediately with `status: \"generating\"` — it does not return the finished video. Check `agent` in the response: for `manim-animation`, poll `GET /fragments/{fragmentId}` until `animationUrl` is non-null; for `manim-long-form`, poll `GET /long-form-productions/{productionId}` until `status` is `COMPLETED`, `PARTIAL_FAILURE`, `FAILED`, `STOPPED` or `CANCELLED`. Send `agent: \"manim-animation\"` to always get a single animation.\n</Note>"
+          "content": "<Note>\nThis returns immediately with `status: \"generating\"` — it does not return the finished video. Check `agent` in the response: for `manim-animation`, poll `GET /fragments/{fragmentId}` while `videoStatus` is `generating` (`ready`: `animationUrl` is set; `failed`: none is coming); for `manim-long-form`, poll `GET /long-form-productions/{productionId}` until `status` is `COMPLETED`, `PARTIAL_FAILURE`, `FAILED`, `STOPPED` or `CANCELLED`. Send `agent: \"manim-animation\"` to always get a single animation.\n</Note>"
         },
         "tags": [
           "Projects",
@@ -1811,6 +1811,8 @@
             ]
           },
           "sandboxUrl": {
+            "deprecated": true,
+            "description": "**Deprecated: do not use.** An internal address that is of no use to API callers. Still returned for now; it will be removed.",
             "type": "string"
           },
           "files": {
@@ -1824,6 +1826,7 @@
             }
           },
           "animationUrl": {
+            "description": "The rendered video. `null` until `videoStatus` is `ready`.",
             "anyOf": [
               {
                 "type": "string"
@@ -1833,10 +1836,40 @@
               }
             ]
           },
+          "videoStatus": {
+            "description": "Where the video stands. `generating`: being made, keep polling. `ready`: `animationUrl` is set. `failed`: the generation ended without a video, and none is coming. `waiting` and `stopped` apply only to a segment of a long-form production: not started yet, or not made (the production was cancelled or ran out of credits).",
+            "type": "string",
+            "enum": [
+              "generating",
+              "ready",
+              "failed",
+              "stopped",
+              "waiting"
+            ]
+          },
+          "posterUrl": {
+            "description": "A still image of the video, for a card or a link preview. `null` until `videoStatus` is `ready`. Videos rendered before posters were made answer 404 at this address.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "view3d": {
+            "description": "The interactive 3D view. Only on `GET /fragments/{fragmentId}`: lists don't carry it.",
+            "$ref": "#/components/schemas/View3d"
+          },
           "thumbnailUrl": {
+            "deprecated": true,
+            "description": "**Deprecated: do not use.** Always an empty string. Use `posterUrl`. Still returned for now; it will be removed.",
             "type": "string"
           },
           "vtpUrl": {
+            "deprecated": true,
+            "description": "**Deprecated: do not use.** A leftover of an earlier 3D format. Use `view3d`. Still returned for now; it will be removed.",
             "anyOf": [
               {
                 "type": "string"
@@ -1847,6 +1880,8 @@
             ]
           },
           "vtkManifestUrl": {
+            "deprecated": true,
+            "description": "**Deprecated: do not use.** An internal storage address that API callers cannot open. Use `view3d`. Still returned for now; it will be removed.",
             "anyOf": [
               {
                 "type": "string"
@@ -1887,6 +1922,8 @@
           "description",
           "sandboxUrl",
           "animationUrl",
+          "videoStatus",
+          "posterUrl",
           "thumbnailUrl",
           "vtpUrl",
           "vtkManifestUrl",
@@ -1896,6 +1933,101 @@
           "public"
         ],
         "additionalProperties": false
+      },
+      "View3d": {
+        "description": "The interactive 3D view of the animation. See the 3D views guide.",
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "`pending`: not there yet, keep polling (it can arrive after the video). `ready`: `embedUrl` is set. `failed`: the 3D export of this video failed; none is coming. `unavailable`: there is no 3D view and none is coming (the video itself failed, or it is an older animation).",
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready",
+              "failed",
+              "unavailable"
+            ]
+          },
+          "embedUrl": {
+            "description": "A page that shows the interactive 3D view and nothing else, made to be put in an `<iframe>`. Open to anyone who has the address. `null` unless `status` is `ready`.",
+            "example": "https://mathify.dev/share/3f0c6a1e-8a53-4c0e-9d57-2f4f5a0c9b11/vtk",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "animation": {
+            "description": "Whether the 3D view plays the scene's animation or shows its last frame. `null` while it isn't known: the animation is exported after the view is `ready`, usually within a few minutes.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/View3dAnimation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "embedUrl",
+          "animation"
+        ],
+        "additionalProperties": false
+      },
+      "View3dAnimation": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean",
+                "const": true
+              },
+              "frames": {
+                "description": "How many frames the animation has.",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "bytes": {
+                "description": "The size of the animation's file, which a viewer downloads to play it.",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "available",
+              "frames",
+              "bytes"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean",
+                "const": false
+              },
+              "reason": {
+                "description": "Why the view shows only the last frame. `too-large` or `too-slow`: the scene's animation was past the size or time limit. `export-failed`, `no-animation` or `error`: it could not be exported.",
+                "example": "too-large",
+                "type": "string"
+              }
+            },
+            "required": [
+              "available",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "UsageCreditsCharge": {
         "type": "object",

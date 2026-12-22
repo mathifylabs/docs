@@ -1,0 +1,93 @@
+---
+title: 3D views
+description: Every animation also comes as an interactive 3D view you can embed in your own site.
+---
+
+Besides its video, an animation has a **3D view**: the same scene as objects
+in a browser, which a visitor can turn, zoom and, when the animation is
+available, play and scrub. You don't ask for it. It is made for every
+animation, alongside the video, and is the most use for scenes built in three
+dimensions (surfaces, solids, curves in space).
+
+## Get it
+
+The 3D view is on the fragment, in `view3d`. Only
+`GET /fragments/{fragmentId}` carries it; lists of fragments don't.
+
+```bash
+curl https://mathify.dev/api/v1/fragments/frag_123 \
+  -H "x-api-key: $MATHIFY_API_KEY"
+```
+
+```json
+{
+  "fragment": {
+    "id": "frag_123",
+    "videoStatus": "ready",
+    "animationUrl": "https://...",
+    "posterUrl": "https://.../preview.jpg",
+    "view3d": {
+      "status": "ready",
+      "embedUrl": "https://mathify.dev/share/frag_123/vtk",
+      "animation": { "available": true, "frames": 420, "bytes": 8400000 }
+    }
+  }
+}
+```
+
+The video and the 3D view finish apart, so each has its own status. The 3D
+view can still be `pending` when the video is already `ready`: keep polling
+until `view3d.status` is anything but `pending`.
+
+| `view3d.status` | What it means | What to do |
+| --- | --- | --- |
+| `pending` | Not there yet. | Keep polling. |
+| `ready` | `embedUrl` is set. | Embed it. |
+| `failed` | The 3D export of this video failed. None is coming. | Use the video alone, or generate the animation again. |
+| `unavailable` | There is no 3D view and none is coming: the video itself failed, or it is an older animation. | Use the video alone. |
+
+## Embed it
+
+`embedUrl` is a page that shows the 3D view and nothing else. Put it in an
+`<iframe>`:
+
+```html
+<iframe
+  src="https://mathify.dev/share/frag_123/vtk"
+  style="width: 100%; aspect-ratio: 16 / 9; border: 0"
+  loading="lazy"
+  allowfullscreen
+></iframe>
+```
+
+The page is open to anyone who has the address, like an unlisted video: no
+API key is involved, so it is safe to put in a public page. `loading="lazy"`
+matters on a page with many views, since each one downloads its scene when it
+loads.
+
+For a catalogue, `posterUrl` is a still image of the video to show on a card
+before the visitor opens the view.
+
+## Animation or last frame
+
+A 3D view always shows the scene as it stands at the end. When the scene's
+whole animation could be stored too, the view has play and seek controls.
+`view3d.animation` says which:
+
+| `animation` | What the view does |
+| --- | --- |
+| `{ "available": true, "frames", "bytes" }` | Plays the animation. `bytes` is what a visitor downloads to play it. |
+| `{ "available": false, "reason" }` | Shows the last frame. `reason` is `too-large` or `too-slow` for a scene past the size or time limit, otherwise the export did not work. |
+| `null` | Not known yet. The animation is exported after the view is `ready`, usually within a few minutes; until then the view shows the last frame. |
+
+Long narrated scenes are the ones most often past the size limit. If you need
+the animation, wait for `animation` to be non-null before you publish.
+
+## Fields that are going away
+
+`vtkManifestUrl`, `vtpUrl`, `thumbnailUrl` and `sandboxUrl` on a fragment are
+deprecated. They are still returned so nothing breaks, but none of them is of
+use to an API caller: use `view3d` and `posterUrl` instead.
+
+The 3D view is drawn with the open-source
+[manimVTK](https://github.com/mathifylabs/manimVTK) viewer.

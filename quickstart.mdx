@@ -57,9 +57,14 @@ curl https://mathify.dev/api/v1/fragments/frag_123 \
   -H "x-api-key: $MATHIFY_API_KEY"
 ```
 
-Poll until `fragment.animationUrl` is non-null (it's `null` while generating).
-Once set, that URL is a signed link to the rendered video, refreshed
-automatically on each request if the previous signature expired.
+Poll while `fragment.videoStatus` is `generating`. When it is `ready`,
+`fragment.animationUrl` is a signed link to the rendered video, refreshed
+automatically on each request if the previous signature expired. When it is
+`failed`, the generation ended without a video and none is coming: stop
+polling.
+
+Every animation also has an interactive [3D view](/3d-views) you can embed,
+in `fragment.view3d`.
 
 `fragment.usageCredits` says what the animation cost and the tokens it took.
 
