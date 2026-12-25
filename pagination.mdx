@@ -8,6 +8,8 @@ The endpoints that return a list return it newest first, one page at a time:
 - `GET /projects`
 - `GET /projects/:id/fragments`
 - `GET /long-form-productions`
+- `GET /projects/:id/messages` (the one list that is **oldest first**, so a
+  conversation reads in order)
 
 Every reply carries `nextCursor` beside its rows. Pass it back as `cursor` to
 get the next page. On the last page it is `null`.
@@ -65,6 +67,10 @@ async function allProjects(apiKey) {
   or skip a row that was already there. It is newer than your first page, so
   you see it the next time you start from the beginning.
 - A cursor that isn't one of ours is a `400` with `code: invalid_cursor`.
+- A page can hold fewer rows than `limit`. Where rows carry text of any length
+  (a project's messages, productions with `includePrompt=1`), a page also ends
+  at about a million characters of it. Rely on `nextCursor`, never on the
+  number of rows, to know whether there is more.
 - Deleted projects are not listed, and neither are their long-form
   productions.
 - A request without `cursor` returns the first page, as it always has. Before

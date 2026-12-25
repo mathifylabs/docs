@@ -495,6 +495,129 @@
       }
     },
     "/projects/{projectId}/messages": {
+      "get": {
+        "operationId": "listMessages",
+        "summary": "List a project's messages",
+        "description": "What was sent to the project and what the assistant replied, **oldest first**, so the conversation reads in order (the other lists are newest first). This is where the request behind an animation is: the user message just before the assistant message that carries its `fragmentId`. To read them all, repeat the request with `cursor` set to the reply's `nextCursor` until it is `null`. A page ends at `limit` messages or at about a million characters of content, whichever comes first, so it may hold fewer than `limit`. In a project made by remixing, the first message is a copy of the original animation's reply; the instructions sent to the remix follow it. A long-form production's segments have no user message of their own: the one request is the production's `prompt`.",
+        "tags": [
+          "Projects",
+          "Messages"
+        ],
+        "security": [
+          {
+            "apiKeyHeader": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Max results in one page (default 50, max 200).",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "Max results in one page (default 50, max 200)."
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The `nextCursor` of the previous page, exactly as it was returned. Leave it out for the first page. Keep every other query parameter the same from page to page.",
+              "type": "string"
+            },
+            "description": "The `nextCursor` of the previous page, exactly as it was returned. Leave it out for the first page. Keep every other query parameter the same from page to page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Message"
+                      }
+                    },
+                    "nextCursor": {
+                      "description": "Pass it as `cursor` to get the next page. `null` on the last page. Results are newest first; treat the value as opaque.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "messages",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "createMessage",
         "summary": "Send a message and start a generation",
@@ -740,7 +863,7 @@
             "in": "query",
             "name": "includePrompt",
             "schema": {
-              "description": "Add each production's `prompt`. A prompt can be very long: ask for smaller pages with it.",
+              "description": "Add each production's `prompt`. A prompt can be very long, so a page then also ends once its prompts pass about a million characters: it may hold fewer rows than `limit`, and `nextCursor` leads to the rest.",
               "type": "string",
               "enum": [
                 "0",
@@ -749,7 +872,7 @@
                 "false"
               ]
             },
-            "description": "Add each production's `prompt`. A prompt can be very long: ask for smaller pages with it."
+            "description": "Add each production's `prompt`. A prompt can be very long, so a page then also ends once its prompts pass about a million characters: it may hold fewer rows than `limit`, and `nextCursor` leads to the rest."
           },
           {
             "in": "query",
@@ -1984,7 +2107,7 @@
             "type": "string"
           },
           "description": {
-            "description": "The user message content that produced this fragment.",
+            "description": "The assistant's reply for this animation: a short summary of what was made, or what went wrong. Empty while the animation is being generated. It is not the request that produced it: read that with `GET /projects/{projectId}/messages`.",
             "anyOf": [
               {
                 "type": "string"
@@ -2355,6 +2478,94 @@
           "userId",
           "createdAt",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "role": {
+            "description": "`USER`: what was sent to the project. `ASSISTANT`: the reply.",
+            "type": "string",
+            "enum": [
+              "USER",
+              "ASSISTANT"
+            ]
+          },
+          "type": {
+            "description": "`ERROR` on an assistant message whose generation failed or was refused. Always `RESULT` on a user message.",
+            "type": "string",
+            "enum": [
+              "RESULT",
+              "ERROR"
+            ]
+          },
+          "content": {
+            "description": "The message exactly as stored. On a user message: the request as it was sent. On an assistant message: its reply, empty while its animation is being generated. `null` only on the user message of a refused turn (see `rejectionCode`), whose content is the payload that was refused.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejectionCode": {
+            "description": "Set on both messages of a turn that was refused before generation, e.g. `embedded_image_not_allowed`. Null otherwise.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fragmentId": {
+            "description": "The fragment this assistant message produced, to read with `GET /fragments/{fragmentId}`. Null on user messages and on replies with no animation.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longFormProductionId": {
+            "description": "The long-form production this assistant message stands for, to read with `GET /long-form-productions/{productionId}`. Null otherwise.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "role",
+          "type",
+          "content",
+          "rejectionCode",
+          "fragmentId",
+          "longFormProductionId",
+          "createdAt"
         ],
         "additionalProperties": false
       },
