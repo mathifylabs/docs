@@ -7,6 +7,7 @@ The endpoints that return a list return it newest first, one page at a time:
 
 - `GET /projects`
 - `GET /projects/:id/fragments`
+- `GET /long-form-productions`
 
 Every reply carries `nextCursor` beside its rows. Pass it back as `cursor` to
 get the next page. On the last page it is `null`.
@@ -64,6 +65,7 @@ async function allProjects(apiKey) {
   or skip a row that was already there. It is newer than your first page, so
   you see it the next time you start from the beginning.
 - A cursor that isn't one of ours is a `400` with `code: invalid_cursor`.
-- Deleted projects are not listed.
+- Deleted projects are not listed, and neither are their long-form
+  productions.
 - A request without `cursor` returns the first page, as it always has. Before
   `nextCursor` existed, rows past the first page couldn't be reached.

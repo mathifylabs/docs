@@ -710,11 +710,151 @@
         }
       }
     },
+    "/long-form-productions": {
+      "get": {
+        "operationId": "listLongFormProductions",
+        "summary": "List long-form productions",
+        "description": "Your long-form productions, newest first, one page at a time, however each was started (the API, the web app, a connected assistant). Productions of a deleted project are not listed. To read them all, repeat the request with `cursor` set to the reply's `nextCursor` until it is `null`. A row has no `usageCredits`; `GET /long-form-productions/{productionId}` has it.",
+        "tags": [
+          "Long-form"
+        ],
+        "security": [
+          {
+            "apiKeyHeader": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectId",
+            "schema": {
+              "description": "Only the productions of this project.",
+              "type": "string"
+            },
+            "description": "Only the productions of this project."
+          },
+          {
+            "in": "query",
+            "name": "includePrompt",
+            "schema": {
+              "description": "Add each production's `prompt`. A prompt can be very long: ask for smaller pages with it.",
+              "type": "string",
+              "enum": [
+                "0",
+                "1",
+                "true",
+                "false"
+              ]
+            },
+            "description": "Add each production's `prompt`. A prompt can be very long: ask for smaller pages with it."
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Max results in one page (default 50, max 200).",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "Max results in one page (default 50, max 200)."
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The `nextCursor` of the previous page, exactly as it was returned. Leave it out for the first page. Keep every other query parameter the same from page to page.",
+              "type": "string"
+            },
+            "description": "The `nextCursor` of the previous page, exactly as it was returned. Leave it out for the first page. Keep every other query parameter the same from page to page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Long-form productions of the authenticated user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "productions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LongFormProductionListItem"
+                      }
+                    },
+                    "nextCursor": {
+                      "description": "Pass it as `cursor` to get the next page. `null` on the last page. Results are newest first; treat the value as opaque.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "productions",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A valid API key is required, or the account has neither Usage Credits nor a plan (buy Usage Credits at https://mathify.dev/settings/api-keys)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/long-form-productions/{productionId}": {
       "get": {
         "operationId": "getLongFormProduction",
         "summary": "Get a long-form production",
-        "description": "Status of a multi-part video started by `POST /projects/{projectId}/messages` when the request was routed to the `manim-long-form` agent.",
+        "description": "One long-form production: its status, the request it was made from, its video once it has one. `POST /projects/{projectId}/messages` returns its `productionId` when the request went to the `manim-long-form` agent; `GET /long-form-productions` lists them all.",
         "tags": [
           "Long-form"
         ],
@@ -2410,6 +2550,97 @@
         ],
         "additionalProperties": false
       },
+      "LongFormProductionListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "status": {
+            "description": "Final once `COMPLETED`, `PARTIAL_FAILURE`, `FAILED`, `STOPPED` or `CANCELLED`. `STOPPED` (since 2026-11-22) means the account ran out of animations before every part was made: nothing failed, the parts made are joined when there are any, and the owner can continue it in the web app. `QUEUED` waits for the user's earlier long-form production; `PAUSED` was stopped by Mathify and continues when resumed; `CANCELLED` was ended for good by Mathify.",
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "PLANNING",
+              "GENERATING",
+              "CONCATENATING",
+              "COMPLETED",
+              "PARTIAL_FAILURE",
+              "FAILED",
+              "STOPPED",
+              "PAUSED",
+              "CANCELLED"
+            ]
+          },
+          "segmentCount": {
+            "description": "Planned number of segments (a ceiling until planning finishes).",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "completedSegments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "failedSegments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "errorMessage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "videoUrl": {
+            "description": "The joined video once the production has one. Each request to it signs a fresh 15-minute link.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "prompt": {
+            "description": "The request the production was made from. Only present when includePrompt=1 was requested.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "status",
+          "segmentCount",
+          "completedSegments",
+          "failedSegments",
+          "errorMessage",
+          "videoUrl",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
       "LongFormProduction": {
         "type": "object",
         "properties": {
@@ -2482,6 +2713,10 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           },
+          "prompt": {
+            "description": "The request the production was made from, exactly as it was sent: the `content` of the message that started it, whether through the API, the web app or a connected assistant.",
+            "type": "string"
+          },
           "usageCredits": {
             "description": "Present for a production paid with Usage Credits. Each segment is charged by the AI tokens it uses when it finishes, so `charged` grows while the production runs. If the account runs out, the production ends `STOPPED` with the segments already generated stitched, and can be continued in the web app after adding Usage Credits. Null for a production paid another way.",
             "anyOf": [
@@ -2520,6 +2755,7 @@
           "videoUrl",
           "createdAt",
           "updatedAt",
+          "prompt",
           "usageCredits"
         ],
         "additionalProperties": false
