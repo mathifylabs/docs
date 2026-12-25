@@ -17,7 +17,7 @@ carries a `usageCredits` object with your balance. See
 
 | Status | Meaning |
 |--------|---------|
-| `400` | Malformed JSON, or a request body/param that failed validation (e.g. missing `content`). |
+| `400` | Malformed JSON, or a request body/param that failed validation (e.g. missing `content`, or a `cursor` that isn't one a list returned: `code: invalid_cursor`, see [Pagination](/pagination)). |
 | `401` | Missing or invalid API key. |
 | `402` | Not enough Usage Credits to start a generation (`code: insufficient_usage_credits`). Nothing is generated or charged. See [Usage Credits](/usage-credits). |
 | `403` | The account has neither Usage Credits nor a plan. Buy Usage Credits at [mathify.dev/settings/api-keys](https://mathify.dev/settings/api-keys). |

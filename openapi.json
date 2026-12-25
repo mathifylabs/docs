@@ -38,6 +38,7 @@
       "get": {
         "operationId": "listProjects",
         "summary": "List projects",
+        "description": "Your projects, newest first, one page at a time. Deleted projects are not listed. To read them all, repeat the request with `cursor` set to the reply's `nextCursor` until it is `null`.",
         "tags": [
           "Projects"
         ],
@@ -69,12 +70,21 @@
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Max results to return (default 50, max 200).",
+              "description": "Max results in one page (default 50, max 200).",
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
             },
-            "description": "Max results to return (default 50, max 200)."
+            "description": "Max results in one page (default 50, max 200)."
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The `nextCursor` of the previous page, exactly as it was returned. Leave it out for the first page. Keep every other query parameter the same from page to page.",
+              "type": "string"
+            },
+            "description": "The `nextCursor` of the previous page, exactly as it was returned. Leave it out for the first page. Keep every other query parameter the same from page to page."
           }
         ],
         "responses": {
@@ -90,10 +100,22 @@
                       "items": {
                         "$ref": "#/components/schemas/Project"
                       }
+                    },
+                    "nextCursor": {
+                      "description": "Pass it as `cursor` to get the next page. `null` on the last page. Results are newest first; treat the value as opaque.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
-                    "projects"
+                    "projects",
+                    "nextCursor"
                   ],
                   "additionalProperties": false
                 }
@@ -336,6 +358,7 @@
       "get": {
         "operationId": "listProjectFragments",
         "summary": "List a project's fragments",
+        "description": "The project's fragments, newest first, one page at a time. To read them all, repeat the request with `cursor` set to the reply's `nextCursor` until it is `null`.",
         "tags": [
           "Projects",
           "Fragments"
@@ -376,12 +399,21 @@
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Max results to return (default 50, max 200).",
+              "description": "Max results in one page (default 50, max 200).",
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
             },
-            "description": "Max results to return (default 50, max 200)."
+            "description": "Max results in one page (default 50, max 200)."
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The `nextCursor` of the previous page, exactly as it was returned. Leave it out for the first page. Keep every other query parameter the same from page to page.",
+              "type": "string"
+            },
+            "description": "The `nextCursor` of the previous page, exactly as it was returned. Leave it out for the first page. Keep every other query parameter the same from page to page."
           }
         ],
         "responses": {
@@ -397,10 +429,22 @@
                       "items": {
                         "$ref": "#/components/schemas/Fragment"
                       }
+                    },
+                    "nextCursor": {
+                      "description": "Pass it as `cursor` to get the next page. `null` on the last page. Results are newest first; treat the value as opaque.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
-                    "fragments"
+                    "fragments",
+                    "nextCursor"
                   ],
                   "additionalProperties": false
                 }

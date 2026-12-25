@@ -1,0 +1,69 @@
+---
+title: Pagination
+description: How to read a whole list, one page at a time.
+---
+
+The endpoints that return a list return it newest first, one page at a time:
+
+- `GET /projects`
+- `GET /projects/:id/fragments`
+
+Every reply carries `nextCursor` beside its rows. Pass it back as `cursor` to
+get the next page. On the last page it is `null`.
+
+```bash
+curl "https://mathify.dev/api/v1/projects?limit=100" \
+  -H "x-api-key: $MATHIFY_API_KEY"
+```
+
+```json
+{
+  "projects": [ ... ],
+  "nextCursor": "WyIyMDI2LTEyLTI0VDEwOjAwOjAwLjAwMFoiLCJjbTR4Li4uIl0"
+}
+```
+
+```bash
+curl "https://mathify.dev/api/v1/projects?limit=100&cursor=WyIyMDI2LTEyLTI0VDEwOjAwOjAwLjAwMFoiLCJjbTR4Li4uIl0" \
+  -H "x-api-key: $MATHIFY_API_KEY"
+```
+
+## Parameters
+
+| Parameter | Meaning |
+|-----------|---------|
+| `limit` | Rows in one page. Default `50`, at most `200`. |
+| `cursor` | The `nextCursor` of the previous page, exactly as it was returned. Leave it out for the first page. |
+
+## Reading everything
+
+```js
+async function allProjects(apiKey) {
+  const projects = [];
+  let cursor = null;
+  do {
+    const url = new URL("https://mathify.dev/api/v1/projects");
+    url.searchParams.set("limit", "200");
+    if (cursor) url.searchParams.set("cursor", cursor);
+    const reply = await fetch(url, { headers: { "x-api-key": apiKey } });
+    if (!reply.ok) throw new Error(`Mathify answered ${reply.status}`);
+    const page = await reply.json();
+    projects.push(...page.projects);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return projects;
+}
+```
+
+## Good to know
+
+- A cursor is an opaque string. Don't build or change one: what is inside it
+  may change.
+- Keep the other query parameters the same from page to page.
+- A project or fragment created while you are paging never makes a page repeat
+  or skip a row that was already there. It is newer than your first page, so
+  you see it the next time you start from the beginning.
+- A cursor that isn't one of ours is a `400` with `code: invalid_cursor`.
+- Deleted projects are not listed.
+- A request without `cursor` returns the first page, as it always has. Before
+  `nextCursor` existed, rows past the first page couldn't be reached.
